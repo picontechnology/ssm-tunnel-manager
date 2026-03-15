@@ -1,0 +1,103 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            os: macos-latest
+            arch: arm64
+          - target: x86_64-apple-darwin
+            os: macos-latest
+            arch: x86_64
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ matrix.target }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Build release binary
+        run: cargo build --release --target ${{ matrix.target }}
+
+      - name: Run tests
+        run: cargo test --target ${{ matrix.target }}
+
+      - name: Create .app bundle and DMG
+        run: |
+          APP_NAME="SSM Tunnel Manager"
+          VERSION="${GITHUB_REF_NAME#v}"
+          BINARY="target/${{ matrix.target }}/release/ssm-tunnel-manager"
+          BUILD_DIR="build"
+          APP_DIR="$BUILD_DIR/$APP_NAME.app"
+          DMG_NAME="SSM-Tunnel-Manager-${VERSION}-${{ matrix.arch }}.dmg"
+
+          # Create .app bundle
+          mkdir -p "$APP_DIR/Contents/MacOS"
+          mkdir -p "$APP_DIR/Contents/Resources"
+          cp "$BINARY" "$APP_DIR/Contents/MacOS/ssm-tunnel-manager"
+          cp assets/Info.plist "$APP_DIR/Contents/"
+          cp assets/AppIcon.icns "$APP_DIR/Contents/Resources/" 2>/dev/null || true
+          echo -n "APPL????" > "$APP_DIR/Contents/PkgInfo"
+
+          # Ad-hoc sign
+          codesign --force --deep --sign - "$APP_DIR"
+
+          # Create DMG with Applications symlink
+          DMG_STAGING="$BUILD_DIR/dmg-staging"
+          mkdir -p "$DMG_STAGING"
+          cp -R "$APP_DIR" "$DMG_STAGING/"
+          ln -s /Applications "$DMG_STAGING/Applications"
+
+          hdiutil create \
+            -volname "$APP_NAME" \
+            -srcfolder "$DMG_STAGING" \
+            -ov \
+            -format UDZO \
+            "$BUILD_DIR/$DMG_NAME"
+
+          rm -rf "$DMG_STAGING"
+          echo "DMG_PATH=$BUILD_DIR/$DMG_NAME" >> $GITHUB_ENV
+          echo "DMG_NAME=$DMG_NAME" >> $GITHUB_ENV
+
+      - name: Upload DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dmg-${{ matrix.arch }}
+          path: ${{ env.DMG_PATH }}
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: artifacts/**/*.dmg

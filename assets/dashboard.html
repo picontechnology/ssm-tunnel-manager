@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SSM Tunnel Manager</title>
+<style>
+  :root {
+    --bg: #f5f5f7;
+    --surface: #ffffff;
+    --text: #1d1d1f;
+    --text-secondary: #86868b;
+    --border: #d2d2d7;
+    --accent: #007aff;
+    --accent-hover: #0056b3;
+    --green: #34c759;
+    --yellow: #ff9f0a;
+    --red: #ff3b30;
+    --orange: #ff9500;
+    --input-bg: #ffffff;
+    --hover-bg: #f0f0f0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1e;
+      --surface: #2c2c2e;
+      --text: #f5f5f7;
+      --text-secondary: #98989d;
+      --border: #48484a;
+      --accent: #0a84ff;
+      --accent-hover: #409cff;
+      --input-bg: #3a3a3c;
+      --hover-bg: #3a3a3c;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 13px;
+    color: var(--text);
+    background: var(--bg);
+    -webkit-user-select: none;
+    user-select: none;
+    overflow-y: auto;
+  }
+  .container { padding: 16px; max-width: 600px; margin: 0 auto; }
+
+  /* Header */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .header h1 { font-size: 16px; font-weight: 600; }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 500;
+    color: white;
+  }
+  .badge.green { background: var(--green); }
+  .badge.yellow { background: var(--yellow); color: #1d1d1f; }
+  .badge.red { background: var(--red); }
+  .badge.gray { background: var(--text-secondary); }
+
+  /* Sections */
+  .section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+  .section-title {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-secondary);
+    margin-bottom: 8px;
+  }
+
+  /* Form elements */
+  select, input[type="text"], input[type="number"] {
+    width: 100%;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--input-bg);
+    color: var(--text);
+    font-size: 13px;
+    font-family: inherit;
+    outline: none;
+  }
+  select:focus, input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(0, 122, 255, 0.2);
+  }
+  label {
+    display: block;
+    font-size: 12px;
+    font-weight: 500;
+    margin-bottom: 4px;
+    color: var(--text-secondary);
+  }
+  .form-row { margin-bottom: 8px; }
+  .form-row-inline {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 14px;
+    border: none;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: white;
+    width: 100%;
+  }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-primary:disabled { opacity: 0.5; cursor: default; }
+  .btn-danger {
+    background: var(--red);
+    color: white;
+    padding: 4px 10px;
+    font-size: 12px;
+  }
+  .btn-danger:hover { opacity: 0.85; }
+  .btn-secondary {
+    background: var(--hover-bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 4px 10px;
+    font-size: 12px;
+  }
+  .btn-secondary:hover { background: var(--border); }
+
+  /* Tunnel table */
+  .tunnel-list { list-style: none; }
+  .tunnel-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .tunnel-item:last-child { border-bottom: none; }
+  .tunnel-info { flex: 1; min-width: 0; }
+  .tunnel-label {
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tunnel-detail {
+    font-size: 11px;
+    color: var(--text-secondary);
+    margin-top: 2px;
+  }
+  .tunnel-actions { flex-shrink: 0; margin-left: 8px; }
+  .stop-all-row {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 8px;
+  }
+
+  /* Error banner */
+  .error-banner {
+    background: #fff0f0;
+    border: 1px solid var(--red);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    color: var(--red);
+    font-size: 12px;
+    display: none;
+  }
+  @media (prefers-color-scheme: dark) {
+    .error-banner { background: #3a1c1c; }
+  }
+  .error-banner.visible { display: block; }
+
+  /* Loading */
+  .loading-overlay {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    margin-bottom: 8px;
+  }
+  .loading-overlay.visible { display: flex; }
+  .spinner {
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .empty-state {
+    text-align: center;
+    color: var(--text-secondary);
+    padding: 16px 0;
+    font-size: 12px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <!-- Header -->
+  <div class="header">
+    <h1>SSM Tunnel Manager</h1>
+    <span id="credBadge" class="badge gray">Unknown</span>
+  </div>
+
+  <!-- Error banner -->
+  <div id="errorBanner" class="error-banner"></div>
+
+  <!-- Profile selector -->
+  <div class="section">
+    <div class="section-title">AWS Profile</div>
+    <select id="profileSelect">
+      <option value="">Select a profile...</option>
+    </select>
+  </div>
+
+  <!-- Loading indicator -->
+  <div id="loadingOverlay" class="loading-overlay">
+    <div class="spinner"></div>
+    <span>Loading instances...</span>
+  </div>
+
+  <!-- New Tunnel form -->
+  <div class="section" id="tunnelForm">
+    <div class="section-title">New Tunnel</div>
+    <div class="form-row">
+      <label for="instanceSelect">Instance</label>
+      <select id="instanceSelect">
+        <option value="">Select an instance...</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label for="databaseSelect">Database / Target</label>
+      <select id="databaseSelect">
+        <option value="__localhost__">localhost</option>
+        <option value="__custom__">Custom...</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label for="remoteHost">Remote Host</label>
+      <input type="text" id="remoteHost" placeholder="e.g. mydb.abc.us-east-1.rds.amazonaws.com" value="localhost">
+    </div>
+    <div class="form-row-inline">
+      <div>
+        <label for="remotePort">Remote Port</label>
+        <input type="number" id="remotePort" min="1" max="65535" value="5432">
+      </div>
+      <div>
+        <label for="localPort">Local Port</label>
+        <input type="number" id="localPort" min="1" max="65535" value="5432">
+      </div>
+    </div>
+    <button class="btn btn-primary" id="connectBtn" disabled>Connect</button>
+  </div>
+
+  <!-- Active tunnels -->
+  <div class="section">
+    <div class="section-title">Active Tunnels</div>
+    <ul class="tunnel-list" id="tunnelList">
+      <li class="empty-state" id="noTunnels">No active tunnels</li>
+    </ul>
+    <div class="stop-all-row" id="stopAllRow" style="display:none;">
+      <button class="btn btn-secondary" id="stopAllBtn">Stop All</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const profileSelect = document.getElementById('profileSelect');
+  const instanceSelect = document.getElementById('instanceSelect');
+  const databaseSelect = document.getElementById('databaseSelect');
+  const remoteHost = document.getElementById('remoteHost');
+  const remotePort = document.getElementById('remotePort');
+  const localPort = document.getElementById('localPort');
+  const connectBtn = document.getElementById('connectBtn');
+  const tunnelList = document.getElementById('tunnelList');
+  const noTunnels = document.getElementById('noTunnels');
+  const stopAllRow = document.getElementById('stopAllRow');
+  const stopAllBtn = document.getElementById('stopAllBtn');
+  const errorBanner = document.getElementById('errorBanner');
+  const loadingOverlay = document.getElementById('loadingOverlay');
+  const credBadge = document.getElementById('credBadge');
+
+  let currentState = null;
+
+  function sendIpc(msg) {
+    window.ipc.postMessage(JSON.stringify(msg));
+  }
+
+  // Profile change
+  profileSelect.addEventListener('change', function() {
+    const profile = this.value;
+    if (profile) {
+      sendIpc({ type: 'selectProfile', payload: profile });
+    }
+  });
+
+  // Database selection auto-fills host/port
+  databaseSelect.addEventListener('change', function() {
+    const val = this.value;
+    if (val === '__localhost__') {
+      remoteHost.value = 'localhost';
+      remoteHost.readOnly = false;
+      remotePort.value = '5432';
+      localPort.value = '5432';
+    } else if (val === '__custom__') {
+      remoteHost.value = '';
+      remoteHost.readOnly = false;
+      remoteHost.focus();
+      remotePort.value = '';
+      localPort.value = '';
+    } else if (currentState && currentState.databases) {
+      // val is the db index
+      const db = currentState.databases[parseInt(val)];
+      if (db) {
+        remoteHost.value = db.endpoint;
+        remoteHost.readOnly = true;
+        remotePort.value = db.port;
+        localPort.value = nextAvailablePort(db.port);
+      }
+    }
+    updateConnectBtn();
+  });
+
+  // Sync local port with remote port when typing
+  remotePort.addEventListener('input', function() {
+    localPort.value = nextAvailablePort(parseInt(this.value) || 0);
+  });
+
+  // Enable/disable connect button
+  function updateConnectBtn() {
+    const hasInstance = instanceSelect.value !== '';
+    const hasHost = remoteHost.value.trim() !== '';
+    const hasRemotePort = remotePort.value !== '' && parseInt(remotePort.value) > 0;
+    const hasLocalPort = localPort.value !== '' && parseInt(localPort.value) > 0;
+    connectBtn.disabled = !(hasInstance && hasHost && hasRemotePort && hasLocalPort);
+  }
+  [instanceSelect, remoteHost, remotePort, localPort].forEach(el => {
+    el.addEventListener('input', updateConnectBtn);
+    el.addEventListener('change', updateConnectBtn);
+  });
+
+  // Connect button
+  connectBtn.addEventListener('click', function() {
+    if (this.disabled) return;
+    sendIpc({
+      type: 'startTunnel',
+      payload: {
+        instanceId: instanceSelect.value,
+        remoteHost: remoteHost.value.trim(),
+        remotePort: parseInt(remotePort.value),
+        localPort: parseInt(localPort.value)
+      }
+    });
+  });
+
+  // Stop all
+  stopAllBtn.addEventListener('click', function() {
+    sendIpc({ type: 'stopAllTunnels' });
+  });
+
+  function nextAvailablePort(preferred) {
+    if (!currentState || !currentState.tunnels) return preferred;
+    const used = currentState.tunnels.map(t => t.config.localPort);
+    let port = preferred;
+    while (used.includes(port)) { port++; }
+    return port;
+  }
+
+  function statusBadgeClass(credStatus) {
+    if (!credStatus) return 'gray';
+    switch (credStatus.status) {
+      case 'valid': return 'green';
+      case 'expiringSoon': return 'yellow';
+      case 'expired': return 'red';
+      default: return 'gray';
+    }
+  }
+
+  function statusBadgeText(credStatus) {
+    if (!credStatus) return 'Unknown';
+    switch (credStatus.status) {
+      case 'valid': return 'Credentials Valid';
+      case 'expiringSoon': return 'Expiring in ' + credStatus.minutesRemaining + 'min';
+      case 'expired': return 'Expired';
+      default: return 'Unknown';
+    }
+  }
+
+  function tunnelStateBadge(state) {
+    if (!state) return '<span class="badge gray">Unknown</span>';
+    switch (state.status) {
+      case 'connecting': return '<span class="badge yellow">Connecting</span>';
+      case 'connected': return '<span class="badge green">Connected</span>';
+      case 'reconnecting': return '<span class="badge yellow">Reconnecting ' + state.attempt + '/' + state.maxAttempts + '</span>';
+      case 'disconnected': return '<span class="badge gray">Disconnected</span>';
+      case 'error': return '<span class="badge red">Error</span>';
+      default: return '<span class="badge gray">' + state.status + '</span>';
+    }
+  }
+
+  // Main state update from Rust
+  window.__updateState = function(state) {
+    currentState = state;
+
+    // Credential badge
+    credBadge.className = 'badge ' + statusBadgeClass(state.credentialStatus);
+    credBadge.textContent = statusBadgeText(state.credentialStatus);
+
+    // Profiles
+    const prevProfile = profileSelect.value;
+    profileSelect.innerHTML = '<option value="">Select a profile...</option>';
+    (state.profiles || []).forEach(function(p) {
+      const opt = document.createElement('option');
+      opt.value = p;
+      opt.textContent = p;
+      if (state.activeProfile === p) opt.selected = true;
+      profileSelect.appendChild(opt);
+    });
+
+    // Loading
+    loadingOverlay.classList.toggle('visible', !!state.loading);
+
+    // Instances
+    const prevInstance = instanceSelect.value;
+    instanceSelect.innerHTML = '<option value="">Select an instance...</option>';
+    (state.instances || []).forEach(function(inst) {
+      const opt = document.createElement('option');
+      opt.value = inst.instanceId;
+      opt.textContent = inst.name + ' (' + inst.instanceId + ')';
+      if (inst.instanceId === prevInstance) opt.selected = true;
+      instanceSelect.appendChild(opt);
+    });
+
+    // Databases
+    const prevDb = databaseSelect.value;
+    databaseSelect.innerHTML = '';
+    (state.databases || []).forEach(function(db, i) {
+      const opt = document.createElement('option');
+      opt.value = i.toString();
+      opt.textContent = db.identifier + ' (' + db.engine + ') - ' + db.endpoint + ':' + db.port;
+      databaseSelect.appendChild(opt);
+    });
+    const localhostOpt = document.createElement('option');
+    localhostOpt.value = '__localhost__';
+    localhostOpt.textContent = 'localhost';
+    databaseSelect.appendChild(localhostOpt);
+    const customOpt = document.createElement('option');
+    customOpt.value = '__custom__';
+    customOpt.textContent = 'Custom...';
+    databaseSelect.appendChild(customOpt);
+    // Restore previous selection if possible
+    if (prevDb && databaseSelect.querySelector('option[value="' + prevDb + '"]')) {
+      databaseSelect.value = prevDb;
+    } else if (!state.databases || state.databases.length === 0) {
+      databaseSelect.value = '__localhost__';
+    }
+
+    // Error banner
+    if (state.lastError) {
+      errorBanner.textContent = state.lastError;
+      errorBanner.classList.add('visible');
+    } else {
+      errorBanner.classList.remove('visible');
+    }
+
+    // Tunnels
+    tunnelList.innerHTML = '';
+    const tunnels = state.tunnels || [];
+    if (tunnels.length === 0) {
+      const li = document.createElement('li');
+      li.className = 'empty-state';
+      li.textContent = 'No active tunnels';
+      tunnelList.appendChild(li);
+      stopAllRow.style.display = 'none';
+    } else {
+      tunnels.forEach(function(t) {
+        const li = document.createElement('li');
+        li.className = 'tunnel-item';
+        li.innerHTML =
+          '<div class="tunnel-info">' +
+            '<div class="tunnel-label">' + escapeHtml(t.label) + '</div>' +
+            '<div class="tunnel-detail">' + tunnelStateBadge(t.state) +
+              ' &middot; localhost:' + t.config.localPort + '</div>' +
+          '</div>' +
+          '<div class="tunnel-actions">' +
+            '<button class="btn btn-danger" data-tunnel-id="' + t.tunnelId + '">Stop</button>' +
+          '</div>';
+        tunnelList.appendChild(li);
+      });
+      stopAllRow.style.display = 'flex';
+    }
+
+    updateConnectBtn();
+  };
+
+  // Delegate stop button clicks
+  tunnelList.addEventListener('click', function(e) {
+    const btn = e.target.closest('[data-tunnel-id]');
+    if (btn) {
+      sendIpc({ type: 'stopTunnel', payload: { tunnelId: parseInt(btn.dataset.tunnelId) } });
+    }
+  });
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+})();
+</script>
+</body>
+</html>

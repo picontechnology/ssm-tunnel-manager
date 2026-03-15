@@ -1,0 +1,54 @@
+[package]
+name = "ssm-tunnel-manager"
+version = "0.1.0"
+edition = "2021"
+description = "macOS menu bar app for managing AWS SSM port-forwarding tunnels"
+
+[dependencies]
+# AWS SDK
+aws-config = { version = "1", features = ["behavior-version-latest"] }
+aws-sdk-ssm = "1"
+aws-sdk-ec2 = "1"
+aws-sdk-rds = "1"
+aws-credential-types = "1"
+
+# Async runtime (required by AWS SDK)
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "sync", "time", "signal"] }
+
+# System tray + macOS event loop
+tray-icon = "0.19"
+tao = "0.33"
+wry = "0.54"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", features = ["NSApplication", "NSRunningApplication"] }
+
+# Serialization
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Error handling
+thiserror = "2"
+anyhow = "1"
+
+# Logging
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# Utilities
+dirs = "6"
+toml = "0.8"
+libc = "0.2"
+
+[package.metadata.bundle]
+name = "SSM Tunnel Manager"
+identifier = "com.ssm-tunnel-manager.app"
+icon = ["assets/AppIcon.icns"]
+version = "0.1.0"
+copyright = "2026"
+short_description = "macOS menu bar app for managing AWS SSM port-forwarding tunnels"
+osx_minimum_system_version = "12.0"
+
+[dev-dependencies]
+tempfile = "3"
